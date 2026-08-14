@@ -1,10 +1,11 @@
-import React, { useState } from 'react'
-import { Plus, BookMarked, ChevronRight, GraduationCap } from 'lucide-react'
+import React from 'react'
+import { Plus, BookMarked, ChevronRight, GraduationCap, Cloud } from 'lucide-react'
 import useSyllabusStore from '../store/useSyllabusStore'
 import ProgressBar from './ProgressBar'
 
-export default function Sidebar({ onNewSyllabus, isMobileOpen, onMobileClose }) {
-  const { syllabi, selectedSyllabusId, selectSyllabus, getProgress } = useSyllabusStore()
+export default function Sidebar({ onNewSyllabus, onOpenSyncModal, isMobileOpen, onMobileClose }) {
+  const { syllabi, selectedSyllabusId, selectSyllabus, getProgress, githubToken, syncStatus } =
+    useSyllabusStore()
 
   const handleSelect = (id) => {
     selectSyllabus(id)
@@ -38,29 +39,56 @@ export default function Sidebar({ onNewSyllabus, isMobileOpen, onMobileClose }) 
       >
         {/* Brand header */}
         <div
-          className="flex items-center gap-3 px-5 py-5 flex-shrink-0"
+          className="flex items-center justify-between px-5 py-5 flex-shrink-0"
           style={{ borderBottom: '1px solid oklch(20% 0.025 265)' }}
         >
-          <div
-            className="p-2 rounded-xl flex-shrink-0"
-            style={{
-              background: 'linear-gradient(135deg, oklch(55% 0.25 265), oklch(65% 0.28 295))',
-              boxShadow: '0 4px 12px oklch(55% 0.25 265 / 0.35)',
-            }}
-          >
-            <GraduationCap size={18} strokeWidth={2} style={{ color: '#fff' }} />
-          </div>
-          <div className="min-w-0">
-            <h1
-              className="text-sm font-bold leading-tight"
-              style={{ color: 'oklch(95% 0.01 265)', fontFamily: 'var(--font-display)' }}
+          <div className="flex items-center gap-3 min-w-0">
+            <div
+              className="p-2 rounded-xl flex-shrink-0"
+              style={{
+                background: 'linear-gradient(135deg, oklch(55% 0.25 265), oklch(65% 0.28 295))',
+                boxShadow: '0 4px 12px oklch(55% 0.25 265 / 0.35)',
+              }}
             >
-              LearnTrack
-            </h1>
-            <p className="text-xs" style={{ color: 'oklch(50% 0.03 265)' }}>
-              LinkedIn Learning
-            </p>
+              <GraduationCap size={18} strokeWidth={2} style={{ color: '#fff' }} />
+            </div>
+            <div className="min-w-0">
+              <h1
+                className="text-sm font-bold leading-tight"
+                style={{ color: 'oklch(95% 0.01 265)', fontFamily: 'var(--font-display)' }}
+              >
+                LearnTrack
+              </h1>
+              <p className="text-xs" style={{ color: 'oklch(50% 0.03 265)' }}>
+                LinkedIn Learning
+              </p>
+            </div>
           </div>
+
+          <button
+            id="open-sync-modal-btn"
+            onClick={onOpenSyncModal}
+            className="p-2 rounded-xl transition-all duration-150 hover:bg-white/5 relative"
+            style={{
+              color: githubToken ? 'oklch(70% 0.2 155)' : 'oklch(55% 0.05 265)',
+            }}
+            title={githubToken ? 'Cloud Sync active — Manage settings & backups' : 'Setup Cloud Sync & Backups'}
+          >
+            <Cloud size={18} />
+            {githubToken && (
+              <span
+                className="absolute top-1 right-1 w-2 h-2 rounded-full"
+                style={{
+                  background:
+                    syncStatus === 'synced'
+                      ? 'oklch(70% 0.2 155)'
+                      : syncStatus === 'syncing'
+                      ? 'oklch(75% 0.2 65)'
+                      : 'oklch(65% 0.25 15)',
+                }}
+              />
+            )}
+          </button>
         </div>
 
         {/* New syllabus button */}
@@ -167,12 +195,20 @@ export default function Sidebar({ onNewSyllabus, isMobileOpen, onMobileClose }) 
 
         {/* Footer */}
         <div
-          className="px-4 py-3 flex-shrink-0 text-center"
+          className="px-4 py-3 flex-shrink-0 flex items-center justify-between"
           style={{ borderTop: '1px solid oklch(18% 0.025 265)' }}
         >
-          <p className="text-xs" style={{ color: 'oklch(32% 0.025 265)' }}>
-            {syllabi.length} {syllabi.length === 1 ? 'syllabus' : 'syllabi'} · data saved locally
+          <p className="text-xs" style={{ color: 'oklch(40% 0.025 265)' }}>
+            {syllabi.length} {syllabi.length === 1 ? 'syllabus' : 'syllabi'}
           </p>
+          <button
+            onClick={onOpenSyncModal}
+            className="text-xs flex items-center gap-1 font-medium transition-colors hover:underline"
+            style={{ color: githubToken ? 'oklch(70% 0.2 155)' : 'oklch(60% 0.05 265)' }}
+          >
+            <Cloud size={12} />
+            {githubToken ? 'Gist Synced' : 'Sync & Backup'}
+          </button>
         </div>
       </aside>
     </>
