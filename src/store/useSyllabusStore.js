@@ -211,6 +211,11 @@ const useSyllabusStore = create(
 
       selectSyllabus: (id) => set({ selectedSyllabusId: id }),
 
+      reorderSyllabi: (newSyllabiOrder) => {
+        set({ syllabi: newSyllabiOrder })
+        triggerAutoSync(get)
+      },
+
       // ── Course actions ────────────────────────────────────────────────
       addCourse: (syllabusId, { title, url, duration = '', priority = 'Medium' }) => {
         const newCourse = {

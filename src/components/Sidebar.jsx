@@ -1,15 +1,137 @@
-import React from 'react'
-import { Plus, BookMarked, ChevronRight, GraduationCap, Cloud } from 'lucide-react'
+import React, { useState } from 'react'
+import {
+  DndContext,
+  closestCenter,
+  PointerSensor,
+  useSensor,
+  useSensors,
+} from '@dnd-kit/core'
+import {
+  SortableContext,
+  verticalListSortingStrategy,
+  arrayMove,
+  useSortable,
+} from '@dnd-kit/sortable'
+import { CSS } from '@dnd-kit/utilities'
+import { Plus, BookMarked, ChevronRight, GraduationCap, Cloud, GripVertical } from 'lucide-react'
 import useSyllabusStore from '../store/useSyllabusStore'
 import ProgressBar from './ProgressBar'
 
+function SortableSyllabusItem({ syllabus, isActive, onSelect, progress }) {
+  const [hovered, setHovered] = useState(false)
+  const { completed, total, pct } = progress
+
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
+    id: syllabus.id,
+  })
+
+  const combinedStyle = {
+    transform: CSS.Transform.toString(transform),
+    transition,
+    opacity: isDragging ? 0.4 : 1,
+    zIndex: isDragging ? 999 : 'auto',
+    background: isActive
+      ? 'oklch(55% 0.25 265 / 0.15)'
+      : hovered
+      ? 'oklch(18% 0.03 265)'
+      : 'transparent',
+    border: isActive
+      ? '1px solid oklch(55% 0.25 265 / 0.3)'
+      : '1px solid transparent',
+  }
+
+  return (
+    <div
+      ref={setNodeRef}
+      style={combinedStyle}
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
+      className="group relative rounded-xl px-2.5 py-2.5 transition-all duration-150 flex items-center gap-1.5"
+    >
+      {/* Drag handle */}
+      <button
+        {...attributes}
+        {...listeners}
+        className="flex-shrink-0 cursor-grab active:cursor-grabbing touch-none p-1 rounded transition-opacity"
+        style={{
+          color: hovered ? 'oklch(60% 0.03 265)' : 'oklch(35% 0.03 265)',
+          opacity: hovered || isDragging ? 1 : 0.4,
+        }}
+        aria-label="Drag to reorder learning path"
+      >
+        <GripVertical size={14} />
+      </button>
+
+      {/* Main syllabus card clickable area */}
+      <button
+        id={`sidebar-syllabus-${syllabus.id}`}
+        onClick={() => onSelect(syllabus.id)}
+        className="flex-1 text-left min-w-0"
+      >
+        <div className="flex items-center justify-between gap-2">
+          <span
+            className="text-sm font-medium truncate"
+            style={{ color: isActive ? 'oklch(75% 0.2 265)' : 'oklch(78% 0.02 265)' }}
+          >
+            {syllabus.title}
+          </span>
+          <ChevronRight
+            size={14}
+            className="flex-shrink-0 transition-transform group-hover:translate-x-0.5"
+            style={{ color: isActive ? 'oklch(65% 0.2 265)' : 'oklch(40% 0.03 265)' }}
+          />
+        </div>
+
+        {syllabus.category && (
+          <p className="text-xs mt-0.5 truncate" style={{ color: 'oklch(45% 0.03 265)' }}>
+            {syllabus.category}
+          </p>
+        )}
+
+        {/* Mini progress */}
+        {total > 0 && (
+          <div className="mt-2">
+            <ProgressBar
+              completed={completed}
+              total={total}
+              pct={pct}
+              size="sm"
+              showLabel={false}
+            />
+            <p className="text-xs mt-1 tabular-nums" style={{ color: 'oklch(45% 0.03 265)' }}>
+              {completed}/{total} complete
+            </p>
+          </div>
+        )}
+        {total === 0 && (
+          <p className="text-xs mt-1" style={{ color: 'oklch(38% 0.03 265)' }}>
+            No courses yet
+          </p>
+        )}
+      </button>
+    </div>
+  )
+}
+
 export default function Sidebar({ onNewSyllabus, onOpenSyncModal, isMobileOpen, onMobileClose }) {
-  const { syllabi, selectedSyllabusId, selectSyllabus, getProgress, githubToken, syncStatus } =
+  const { syllabi, selectedSyllabusId, selectSyllabus, reorderSyllabi, getProgress, githubToken, syncStatus } =
     useSyllabusStore()
+
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 8 } })
+  )
 
   const handleSelect = (id) => {
     selectSyllabus(id)
     onMobileClose?.()
+  }
+
+  const handleDragEnd = (event) => {
+    const { active, over } = event
+    if (!over || active.id === over.id) return
+    const oldIndex = syllabi.findIndex((s) => s.id === active.id)
+    const newIndex = syllabi.findIndex((s) => s.id === over.id)
+    reorderSyllabi(arrayMove(syllabi, oldIndex, newIndex))
   }
 
   return (
@@ -107,7 +229,7 @@ export default function Sidebar({ onNewSyllabus, onOpenSyncModal, isMobileOpen, 
           </button>
         </div>
 
-        {/* Syllabus list */}
+        {/* Syllabus list with Drag-and-Drop */}
         <div className="flex-1 overflow-y-auto px-3 pb-4">
           {syllabi.length === 0 ? (
             <div className="flex flex-col items-center justify-center h-40 gap-3 text-center px-4">
@@ -124,71 +246,28 @@ export default function Sidebar({ onNewSyllabus, onOpenSyncModal, isMobileOpen, 
               >
                 Learning Paths
               </p>
-              {syllabi.map((s) => {
-                const { completed, total, pct } = getProgress(s.id)
-                const isActive = s.id === selectedSyllabusId
-                return (
-                  <button
-                    key={s.id}
-                    id={`sidebar-syllabus-${s.id}`}
-                    onClick={() => handleSelect(s.id)}
-                    className="w-full text-left rounded-xl px-3 py-3 transition-all duration-150 group"
-                    style={{
-                      background: isActive
-                        ? 'oklch(55% 0.25 265 / 0.15)'
-                        : 'transparent',
-                      border: isActive
-                        ? '1px solid oklch(55% 0.25 265 / 0.3)'
-                        : '1px solid transparent',
-                    }}
-                    onMouseEnter={(e) => {
-                      if (!isActive) e.currentTarget.style.background = 'oklch(18% 0.03 265)'
-                    }}
-                    onMouseLeave={(e) => {
-                      if (!isActive) e.currentTarget.style.background = 'transparent'
-                    }}
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span
-                        className="text-sm font-medium truncate"
-                        style={{ color: isActive ? 'oklch(75% 0.2 265)' : 'oklch(78% 0.02 265)' }}
-                      >
-                        {s.title}
-                      </span>
-                      <ChevronRight
-                        size={14}
-                        className="flex-shrink-0 transition-transform group-hover:translate-x-0.5"
-                        style={{ color: isActive ? 'oklch(65% 0.2 265)' : 'oklch(40% 0.03 265)' }}
+              <DndContext
+                sensors={sensors}
+                collisionDetection={closestCenter}
+                onDragEnd={handleDragEnd}
+              >
+                <SortableContext
+                  items={syllabi.map((s) => s.id)}
+                  strategy={verticalListSortingStrategy}
+                >
+                  <div className="space-y-1">
+                    {syllabi.map((s) => (
+                      <SortableSyllabusItem
+                        key={s.id}
+                        syllabus={s}
+                        isActive={s.id === selectedSyllabusId}
+                        onSelect={handleSelect}
+                        progress={getProgress(s.id)}
                       />
-                    </div>
-                    {s.category && (
-                      <p className="text-xs mt-0.5 truncate" style={{ color: 'oklch(45% 0.03 265)' }}>
-                        {s.category}
-                      </p>
-                    )}
-                    {/* Mini progress */}
-                    {total > 0 && (
-                      <div className="mt-2">
-                        <ProgressBar
-                          completed={completed}
-                          total={total}
-                          pct={pct}
-                          size="sm"
-                          showLabel={false}
-                        />
-                        <p className="text-xs mt-1 tabular-nums" style={{ color: 'oklch(45% 0.03 265)' }}>
-                          {completed}/{total} complete
-                        </p>
-                      </div>
-                    )}
-                    {total === 0 && (
-                      <p className="text-xs mt-1" style={{ color: 'oklch(38% 0.03 265)' }}>
-                        No courses yet
-                      </p>
-                    )}
-                  </button>
-                )
-              })}
+                    ))}
+                  </div>
+                </SortableContext>
+              </DndContext>
             </nav>
           )}
         </div>
